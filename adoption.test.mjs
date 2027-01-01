@@ -320,6 +320,27 @@ test("button visibility preferences default to shown, persist and are client-onl
   await host.dispose();
 });
 
+test("button visibility preferences announce changes on their own realtime channel", async () => {
+  const host = setup({ peers: {} });
+  const before = host.harness.realtimeSignals.length;
+  await host.call("setUiPrefs", { showHomepageButton: false });
+  assert.deepEqual(host.harness.realtimeSignals.slice(before),
+    [{ channel: "uiPrefs", payload: { showHeaderButton: true, showHomepageButton: false } }]);
+  await host.call("getUiPrefs", null);
+  assert.equal(host.harness.realtimeSignals.length, before + 1, "reads publish nothing");
+  await host.dispose();
+});
+
+test("malformed stored button visibility preferences fall back to shown", async () => {
+  for (const stored of ["junk", null, 7, [], { showHeaderButton: "x", showHomepageButton: 0 }, { showHeaderButton: false, extra: 1 }]) {
+    const host = setup({ peers: {} });
+    await host.bb.storage.kv.set("uiPrefs", stored);
+    const expected = { showHeaderButton: stored?.showHeaderButton === false ? false : true, showHomepageButton: true };
+    assert.deepEqual(await host.call("getUiPrefs", null), expected, JSON.stringify(stored));
+    await host.dispose();
+  }
+});
+
 test("adoption RPCs reject plugin callers, bad hashes, invalid PNG and unknown projects", async () => {
   const host = setup({ peers: { "cursor-sidebar": { reply: cursor([A, url(opaquePng)]) } } });
   const plugin = { experimental_caller: { kind: "plugin", pluginId: "other" } };

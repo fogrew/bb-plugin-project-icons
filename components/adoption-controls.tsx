@@ -4,7 +4,7 @@ import type { Project } from "../settings-state";
 
 export function AutomaticToggle({ enabled, busy, onChange }: { enabled: boolean; busy: boolean; onChange(enabled: boolean): void }) {
   const help = useId();
-  return <div className="bb-project-icons-adoption">
+  return <div className="bb-project-icons-options">
     <label><input type="checkbox" checked={enabled} disabled={busy} aria-describedby={help}
       onChange={event => onChange(event.target.checked)} /> Use artwork from installed plugins automatically</label>
     <p id={help} className="bb-project-icons-help">

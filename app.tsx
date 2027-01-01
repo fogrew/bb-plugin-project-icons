@@ -124,7 +124,7 @@ function ButtonVisibility() {
     catch { setError("Could not change the setting. Try again."); }
     finally { setBusy(false); }
   };
-  return <fieldset className="bb-project-icons-button-visibility" disabled={busy} aria-describedby={help}>
+  return <fieldset className="bb-project-icons-options" disabled={busy} aria-describedby={help}>
     <legend>Edit icon buttons</legend>
     <label><input type="checkbox" checked={prefs.showHeaderButton}
       onChange={event => void change({ showHeaderButton: event.target.checked })} /> Show the button in the thread header</label>
