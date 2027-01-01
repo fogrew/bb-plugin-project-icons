@@ -114,19 +114,23 @@ function useUiPrefs() {
 function ButtonVisibility() {
   const rpc = useRpc<typeof rpcContract>();
   const prefs = useUiPrefs();
+  const help = useId();
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const change = async (patch: Partial<typeof prefs>) => {
     setError("");
+    setBusy(true);
     try { setUiPrefs(await rpc.call("setUiPrefs", patch)); }
     catch { setError("Could not change the setting. Try again."); }
+    finally { setBusy(false); }
   };
-  return <fieldset className="bb-project-icons-adoption">
+  return <fieldset className="bb-project-icons-button-visibility" disabled={busy} aria-describedby={help}>
     <legend>Edit icon buttons</legend>
     <label><input type="checkbox" checked={prefs.showHeaderButton}
       onChange={event => void change({ showHeaderButton: event.target.checked })} /> Show the button in the thread header</label>
     <label><input type="checkbox" checked={prefs.showHomepageButton}
       onChange={event => void change({ showHomepageButton: event.target.checked })} /> Show the button on the home page</label>
-    <p className="bb-project-icons-help">The Edit project icon action stays in the thread menu.</p>
+    <p id={help} className="bb-project-icons-help">The Edit project icon action stays in the thread menu.</p>
     {error && <p role="alert">{error}</p>}
   </fieldset>;
 }
@@ -229,7 +233,8 @@ function SidebarUpdates() {
   const rpc = useRpc<typeof rpcContract>();
   const load = () => { rpc.call("getUiPrefs", null).then(setUiPrefs, () => undefined); };
   useEffect(load, [rpc]);
-  useRealtime("changed", () => { window.dispatchEvent(new Event("bb-project-icons-changed")); load(); });
+  useRealtime("changed", () => window.dispatchEvent(new Event("bb-project-icons-changed")));
+  useRealtime("uiPrefs", () => load());
   return null;
 }
 

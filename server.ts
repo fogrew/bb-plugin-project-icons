@@ -504,13 +504,15 @@ export default function plugin(bb: BbPluginApi) {
         return { status: "adopted" as const, revision };
       });
     },
-    getUiPrefs: () => readUiPrefs(),
+    getUiPrefs: (_input, context) => { clientOnly(context); return readUiPrefs(); },
     setUiPrefs: async (patch, context) => {
       clientOnly(context);
-      const next = { ...await readUiPrefs(), ...patch };
-      await bb.storage.kv.set("uiPrefs", next);
-      bb.realtime.publish("changed", { ui: true });
-      return next;
+      return serialize(async () => {
+        const next = { ...await readUiPrefs(), ...patch };
+        await bb.storage.kv.set("uiPrefs", next);
+        bb.realtime.publish("uiPrefs", next);
+        return next;
+      });
     },
     setAutomaticAdoption: async ({ enabled }, context) => {
       clientOnly(context);

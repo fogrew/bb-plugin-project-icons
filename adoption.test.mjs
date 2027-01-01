@@ -312,6 +312,11 @@ test("button visibility preferences default to shown, persist and are client-onl
   assert.deepEqual(await host.call("getUiPrefs", null), { showHeaderButton: false, showHomepageButton: true });
   const plugin = { experimental_caller: { kind: "plugin", pluginId: "other" } };
   await assert.rejects(host.call("setUiPrefs", { showHomepageButton: false }, plugin), /other plugins/);
+  await assert.rejects(host.call("setUiPrefs", { showHeaderButton: "no" }));
+  await assert.rejects(host.call("setUiPrefs", { extra: true }));
+  await Promise.all([host.call("setUiPrefs", { showHeaderButton: true }), host.call("setUiPrefs", { showHomepageButton: false })]);
+  assert.deepEqual(await host.call("getUiPrefs", null), { showHeaderButton: true, showHomepageButton: false });
+  await assert.rejects(host.call("getUiPrefs", null, plugin), /other plugins/);
   await host.dispose();
 });
 
