@@ -305,6 +305,16 @@ test("the global toggle disables scanning and adoption without touching existing
   await host.dispose();
 });
 
+test("button visibility preferences default to shown, persist and are client-only", async () => {
+  const host = setup({ peers: {} });
+  assert.deepEqual(await host.call("getUiPrefs", null), { showHeaderButton: true, showHomepageButton: true });
+  assert.deepEqual(await host.call("setUiPrefs", { showHeaderButton: false }), { showHeaderButton: false, showHomepageButton: true });
+  assert.deepEqual(await host.call("getUiPrefs", null), { showHeaderButton: false, showHomepageButton: true });
+  const plugin = { experimental_caller: { kind: "plugin", pluginId: "other" } };
+  await assert.rejects(host.call("setUiPrefs", { showHomepageButton: false }, plugin), /other plugins/);
+  await host.dispose();
+});
+
 test("adoption RPCs reject plugin callers, bad hashes, invalid PNG and unknown projects", async () => {
   const host = setup({ peers: { "cursor-sidebar": { reply: cursor([A, url(opaquePng)]) } } });
   const plugin = { experimental_caller: { kind: "plugin", pluginId: "other" } };

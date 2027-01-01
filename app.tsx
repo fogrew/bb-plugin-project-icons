@@ -14,6 +14,7 @@ import { AutoAdopt, SCAN_EVENT } from "./components/auto-adopt";
 import { FILE_NAME, IconTransfer, downloadFile, type TransferApi } from "./components/icon-transfer";
 import { TargetPicker, VariantPreviews } from "./components/variant-controls";
 import { fetchPeerImage } from "./lib/peer-image";
+import { getUiPrefs, setUiPrefs, subscribeUiPrefs } from "./lib/ui-prefs";
 import "./app.css";
 import { version } from "./package.json";
 
@@ -85,6 +86,7 @@ function Settings({ projectId }: { projectId?: string } = {}) {
     </fieldset>;
   return <div className="bb-project-icons-settings">
     <p className="bb-project-icons-help">Version {version}</p>
+    {!projectId && <ButtonVisibility />}
     {!projectId && !loading && !loadError && <AutomaticToggle enabled={automaticAdoption} busy={adoptionBusy}
       onChange={enabled => void changeAdoption(() => rpc.call("setAutomaticAdoption", { enabled }), "Could not change automatic icons. Try again.")} />}
     {loading && <p role="status">Loading projects…</p>}
@@ -104,6 +106,30 @@ function Settings({ projectId }: { projectId?: string } = {}) {
   </div>;
 }
 
+
+function useUiPrefs() {
+  return useSyncExternalStore(subscribeUiPrefs, getUiPrefs);
+}
+
+function ButtonVisibility() {
+  const rpc = useRpc<typeof rpcContract>();
+  const prefs = useUiPrefs();
+  const [error, setError] = useState("");
+  const change = async (patch: Partial<typeof prefs>) => {
+    setError("");
+    try { setUiPrefs(await rpc.call("setUiPrefs", patch)); }
+    catch { setError("Could not change the setting. Try again."); }
+  };
+  return <fieldset className="bb-project-icons-adoption">
+    <legend>Edit icon buttons</legend>
+    <label><input type="checkbox" checked={prefs.showHeaderButton}
+      onChange={event => void change({ showHeaderButton: event.target.checked })} /> Show the button in the thread header</label>
+    <label><input type="checkbox" checked={prefs.showHomepageButton}
+      onChange={event => void change({ showHomepageButton: event.target.checked })} /> Show the button on the home page</label>
+    <p className="bb-project-icons-help">The Edit project icon action stays in the thread menu.</p>
+    {error && <p role="alert">{error}</p>}
+  </fieldset>;
+}
 
 let openEditor: ((projectId: string) => void) | undefined;
 
@@ -195,11 +221,15 @@ function ContextualEditor() {
 }
 
 function HomepageIconAction({ projectId }: { projectId: string | null }) {
-  return projectId ? <button type="button" onClick={() => openEditor?.(projectId)}>Edit icon</button> : null;
+  const { showHomepageButton } = useUiPrefs();
+  return projectId && showHomepageButton ? <button type="button" onClick={() => openEditor?.(projectId)}>Edit icon</button> : null;
 }
 
 function SidebarUpdates() {
-  useRealtime("changed", () => window.dispatchEvent(new Event("bb-project-icons-changed")));
+  const rpc = useRpc<typeof rpcContract>();
+  const load = () => { rpc.call("getUiPrefs", null).then(setUiPrefs, () => undefined); };
+  useEffect(load, [rpc]);
+  useRealtime("changed", () => { window.dispatchEvent(new Event("bb-project-icons-changed")); load(); });
   return null;
 }
 
@@ -213,7 +243,8 @@ export default definePluginApp((app) => {
   for (const placement of ["menu", "header"] as const) {
     app.slots.experimental_threadAction({
       id: `edit-project-icon-${placement}`, title: "Edit project icon", icon: "Image", group: "project-icons", placement,
-      item: ({ thread }) => ({ label: "Edit project icon", icon: "Image", run: () => openEditor?.(thread.projectId) }),
+      useData: () => useUiPrefs(),
+      item: ({ thread, data }) => placement === "header" && !data.showHeaderButton ? null : ({ label: "Edit project icon", icon: "Image", run: () => openEditor?.(thread.projectId) }),
     });
   }
   app.contentScripts.register({ id: "sidebar-icons", mount: ({ signal }) => mountIcons(signal) });
