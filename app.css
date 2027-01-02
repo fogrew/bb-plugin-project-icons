@@ -62,6 +62,10 @@
 .bb-project-icons-review-body { display: grid; gap: 4px; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .bb-project-icons-settings .bb-project-icons-confirm { display: flex; align-items: center; gap: 8px; }
 .bb-project-icons-settings .bb-project-icons-confirm input { width: auto; }
+.bb-project-icons-settings .bb-project-icons-options { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.bb-project-icons-settings .bb-project-icons-options legend { padding: 0; font-weight: 600; margin-bottom: 4px; }
+.bb-project-icons-settings .bb-project-icons-options label { display: flex; align-items: center; gap: 8px; }
+.bb-project-icons-settings .bb-project-icons-options input[type=checkbox] { width: auto; flex: none; padding: 0; }
 
 @media (max-width: 600px) {
   .bb-project-icons-list { grid-template-columns: minmax(0, 1fr); gap: 8px; }

@@ -46,6 +46,7 @@ const rejection = z.object({ status: z.literal("rejected"), code: z.enum(IMPORT_
 const decisionSchema = z.object({ sourceId: idSchema, targetId: idSchema, expectedRevision: z.number().int().nonnegative().nullable() }).strict();
 const payloadSchema = z.string().max(MAX_PAYLOAD_CHARS);
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+const uiPrefsSchema = z.object({ showHeaderButton: z.boolean(), showHomepageButton: z.boolean() }).strict();
 export const rpcContract = defineRpcContract({
   list: {
     input: z.null(),
@@ -93,6 +94,8 @@ export const rpcContract = defineRpcContract({
       reason: z.enum(["disabled", "unknown-project", "manual", "stale", "unchanged"]).optional(),
     }),
   },
+  getUiPrefs: { input: z.null(), output: uiPrefsSchema },
+  setUiPrefs: { input: uiPrefsSchema.partial().strict(), output: uiPrefsSchema },
   setAutomaticAdoption: { input: z.object({ enabled: z.boolean() }).strict(), output: z.object({ enabled: z.boolean() }) },
   enableAutomatic: { input: z.object({ projectId: idSchema }).strict(), output: z.object({ status: z.enum(["enabled", "has-icon"]) }) },
   restore: { input: z.object({ projectId: idSchema, token: z.string().uuid() }).strict(), output: z.object({ status: z.enum(["restored", "expired", "conflict"]), revision: z.number().optional() }) },
@@ -169,6 +172,10 @@ export default function plugin(bb: BbPluginApi) {
     await writeRecords(rest);
   };
   const automaticEnabled = async () => (await bb.storage.kv.get<boolean>("automaticAdoption")) !== false;
+  const readUiPrefs = async () => {
+    const stored = await bb.storage.kv.get<Partial<Record<"showHeaderButton" | "showHomepageButton", unknown>>>("uiPrefs");
+    return { showHeaderButton: stored?.showHeaderButton !== false, showHomepageButton: stored?.showHomepageButton !== false };
+  };
   const clientOnly = (context: { experimental_caller: { kind: string } }) => {
     if (context.experimental_caller.kind !== "client") throw new Error("Not available to other plugins");
   };
@@ -495,6 +502,16 @@ export default function plugin(bb: BbPluginApi) {
         bb.realtime.publish("changed", { projectId });
         bb.log.info(`Adopted artwork from ${peer}`);
         return { status: "adopted" as const, revision };
+      });
+    },
+    getUiPrefs: (_input, context) => { clientOnly(context); return readUiPrefs(); },
+    setUiPrefs: async (patch, context) => {
+      clientOnly(context);
+      return serialize(async () => {
+        const next = { ...await readUiPrefs(), ...patch };
+        await bb.storage.kv.set("uiPrefs", next);
+        bb.realtime.publish("uiPrefs", next);
+        return next;
       });
     },
     setAutomaticAdoption: async ({ enabled }, context) => {
